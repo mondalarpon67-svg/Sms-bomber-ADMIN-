@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SMS Bomber ADMIN ARPON</title>
+    <style>
+        /* রিসেট ও বেসিক স্টাইল - লাইটওয়েট ও পারফরম্যান্স বুস্ট */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* টেক্সট সিলেক্ট করা বন্ধ, হ্যাকার ফিল ভালো */
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at center, #0a0f0a 0%, #030603 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', 'Fira Code', 'Source Code Pro', monospace;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ===== ম্যাট্রিক্স ইফেক্ট ক্যানভাস (লেগ্যাসি ওয়েবজিএল নয়, 2D কনটেক্সট - মসৃণ, লো মেমরি) ===== */
+        #matrixCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+            pointer-events: none; /* ক্লিক / ট্যাপ যাতে আটকায় না */
+            opacity: 0.75;       /* ব্যাকগ্রাউন্ডে মিশে থাকবে, কন্টেন্ট ফুটে উঠবে */
+        }
+
+        /* লোডিং কন্টেইনার - ক্যানভাসের ওপরে */
+        .loading-container {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 550px;
+            background: rgba(0, 5, 0, 0.65);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            padding: 2rem 1.8rem;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.2), inset 0 0 10px rgba(0, 255, 0, 0.1);
+            border: 1px solid #1eff6e55;
+            animation: glitch-border 3s infinite ease;
+            transition: all 0.2s;
+        }
+
+        /* টাইটেল ও ব্র্যান্ডিং */
+        .hacker-title {
+            font-size: 1.4rem;
+            letter-spacing: 3px;
+            font-weight: bold;
+            color: #b7ff9e;
+            text-shadow: 0 0 8px #00ff2a, 0 0 2px #003300;
+            word-break: break-word;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            border-bottom: 1px dashed #2eff6e;
+            display: inline-block;
+            padding-bottom: 5px;
+        }
+
+        .admin-name {
+            font-size: 1.9rem;
+            margin-top: 0.3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #a5ffa5, #11ff33);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 10px #00aa33;
+            letter-spacing: 1.5px;
+        }
+
+        .tool-badge {
+            display: inline-block;
+            background: #0f1f0b;
+            padding: 5px 14px;
+            margin-top: 10px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #64ff80;
+            border-left: 3px solid #29ff4e;
+            border-right: 3px solid #29ff4e;
+            font-family: monospace;
+        }
+
+        /* টাইপরাইটার স্টাইলের টেক্সট */
+        .status-text {
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            margin: 20px 0 15px;
+            color: #b9ffa5;
+            background: #03100380;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 30px;
+            letter-spacing: 1px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* লোডিং বার - glitch effect সহ */
+        .progress-area {
+            margin: 20px 0 18px;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 12px;
+            background-color: #0a1a0a;
+            border-radius: 30px;
+            overflow: hidden;
+            box-shadow: inset 0 0 5px #00aa33, 0 0 5px #00ff2a55;
+            border: 0.5px solid #35ff6e;
+        }
+
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #1eff6e, #94ffb4, #0cee42);
+            border-radius: 30px;
+            box-shadow: 0 0 8px #0eff40;
+            transition: width 0.05s linear; /* smooth চলবে কিন্তু CPU লেগ না */
+        }
+
+        /* টাইমার টেক্সট */
+        .timer {
+            font-size: 1rem;
+            color: #c6ffb0;
+            background: #02130270;
+            display: inline-block;
+            padding: 2px 12px;
+            border-radius: 20px;
+            margin-top: 5px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* হ্যাকার স্টাইলের ব্লিঙ্কিং কার্সর */
+        .blink-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 14px;
+            background-color: #21ff55;
+            vertical-align: middle;
+            margin-left: 5px;
+            box-shadow: 0 0 5px #0f0;
+            animation: blinkStep 1.1s step-end infinite;
+        }
+
+        @keyframes blinkStep {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* গ্লিচ বর্ডার অ্যানিমেশন (কন্টেইনার) */
+        @keyframes glitch-border {
+            0% { border-color: #1eff6e55; box-shadow: 0 0 8px #12ff3a33; }
+            95% { border-color: #1eff6e88; box-shadow: 0 0 18px #0eff3a88; }
+            100% { border-color: #0fda3b; box-shadow: 0 0 5px #1eff6e; }
+        }
+
+        /* টেক্সট গ্লিচ এফেক্ট (শুধু স্টাইল) */
+        .glitch-text {
+            animation: textShake 0.4s infinite alternate;
+        }
+
+        @keyframes textShake {
+            0% { text-shadow: -1px 0 red, 1px 0 cyan; opacity: 0.9; }
+            100% { text-shadow: 1px 0 red, -1px 0 cyan; opacity: 1; }
+        }
+
+        /* Responsive: ছোট স্ক্রিনে ফন্ট সাইজ */
+        @media (max-width: 550px) {
+            .loading-container {
+                padding: 1.3rem 1rem;
+            }
+            .admin-name {
+                font-size: 1.4rem;
+            }
+            .hacker-title {
+                font-size: 1rem;
+            }
+            .status-text {
+                font-size: 0.75rem;
+            }
+        }
+
+        /* লোডিং শেষে রেডির জন্য ফেড আউট না, সোজা রিডাইরেক্ট। কোনো ল্যাগ সৃষ্টি করবে না। */
+        button, a, input {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* লিংকের কোনো ইউজার ইন্টারঅ্যাকশন ছাড়াই auto রিডাইরেক্ট */
+        .hidden-link {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrixCanvas"></canvas>
+
+    <div class="loading-container">
+        <div class="hacker-title">
+            ⚡ SMS BOMBER ⚡
+        </div>
+        <div class="admin-name">
+            ADMIN ARPON
+        </div>
+        <div class="tool-badge">
+            // ROOT_ACCESS : TERMINAL_MODE \\
+        </div>
+
+        <div class="status-text" id="statusMessage">
+            <span id="dynamicMsg">⟳ ইনিশিয়ালাইজিং সিকিউর চ্যানেল...</span>
+            <span class="blink-cursor"></span>
+        </div>
+
+        <div class="progress-area">
+            <div class="progress-bar-bg">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+
+        <div class="timer" id="timerDisplay">
+            [ 00:05 ] রিডাইরেক্ট হবে...
+        </div>
+        <div style="font-size: 0.7rem; margin-top: 14px; color: #559955;">
+            # MATRIX_LOADER_SECURE_MODE
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            "use strict";
+
+            // ----- 1. ম্যাট্রিক্স ড্রপ ইফেক্ট (লাইটওয়েট, ফোন lag হবে না) -----
+            const canvas = document.getElementById('matrixCanvas');
+            let ctx = canvas.getContext('2d');
+            
+            // ক্যানভাস রিসাইজ হ্যান্ডলার 
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            
+            // অক্ষর সেট (হ্যাকার স্টাইলে ম্যাট্রিক্সের জন্য - ল্যাটিন + সংখ্যা + সিম্বল)
+            const chars = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+{}[]<>?/\\|";
+            const charArray = chars.split('');
+            
+            // কলাম সংখ্যা (ডিভাইসের প্রস্থ অনুযায়ী, কিন্তু প্রতি কলামের জন্য আলাদা ড্রপ পজিশন)
+            let columns;
+            let drops = [];
+            let fontSize = 14;   // মোবাইলের জন্য ছোট আকার (পারফরম্যান্স ভাল)
+            let matrixInterval;
+            
+            function initMatrix() {
+                if (matrixInterval) clearInterval(matrixInterval);
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                
+                // কলাম সংখ্যা (অপটিমাইজড - কম বেশি টেক্সট রেন্ডার, lag কম)
+                columns = Math.floor(width / fontSize) + 2;
+                drops = [];
+                for (let i = 0; i < columns; i++) {
+                    // প্রাথমিক Y পজিশন র‍্যান্ডম নেগেটিভ থেকে শুরু, মসৃণ ড্রপ অ্যানিমেশন
+                    drops[i] = Math.floor(Math.random() * -height / 1.5);
+                }
+                
+                // ম্যাট্রিক্স ড্র (একবার সেটআপ)
+                drawMatrix();
+                // প্রতি 45ms (মসৃণ, ফোনের জন্য 30-45fps এর মত হালকা)
+                if (matrixInterval) clearInterval(matrixInterval);
+                matrixInterval = setInterval(drawMatrix, 48);
+            }
+            
+            function drawMatrix() {
+                if (!ctx) return;
+                // অল্প ট্রান্সপারেন্টি ব্যাকগ্রাউন্ড (ফেইড ট্রেইল ইফেক্ট)
+                ctx.fillStyle = 'rgba(0, 3, 0, 0.045)';   // অত্যন্ত স্বচ্ছ, পুরনো ফ্রেম মুছে ফেলবে ধীরে ধীরে
+                ctx.fillRect(0, 0, width, height);
+                
+                ctx.fillStyle = '#1eff4a';   // সবুজ হ্যাকার কালার
+                ctx.font = `${fontSize}px 'Courier New', 'Fira Code', monospace`;
+                ctx.shadowBlur = 0;  // কোনো ছায়া দিলে পারফরম্যান্স কমে যায়, বাদ দেয়া ভালো
+                
+                for (let i = 0; i < drops.length; i++) {
+                    // এলোমেলো অক্ষর
+                    const randomChar = charArray[Math.floor(Math.random() * charArray.length)];
+                    const x = i * fontSize;
+                    const y = drops[i] * fontSize;
+                    
+                    // হালকা ভিন্নতায় কিছু অক্ষর উজ্জ্বল
+                    if (Math.random() > 0.98) {
+                        ctx.fillStyle = '#f0ffaa';
+                    } else {
+                        ctx.fillStyle = '#19ff56';
+                    }
+                    ctx.fillText(randomChar, x, y);
+                    
+                    // কলাম পুনরায় সেট করার নিয়ম: নিচে চলে গেলে বা এলোমেলোভাবে (ল্যাগ ছাড়া)
+                    if (drops[i] * fontSize > height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+                    // Y পজিশন বৃদ্ধি, ধীরে ধীরে (কমপ্লেক্সিটি ছোট)
+                    drops[i] += 0.35;   // ভাসমান মান, মসৃণ পড়া
+                    if (drops[i] * fontSize > height + 50) {
+                        drops[i] = -Math.random() * 12;
+                    }
+                }
+            }
+            
+            // রিসাইজ ইভেন্টে ক্যানভাস রিসেট
+            let resizeTimeout;
+            window.addEventListener('resize', function() {
+                if (resizeTimeout) clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(function() {
+                    width = window.innerWidth;
+                    height = window.innerHeight;
+                    canvas.width = width;
+                    canvas.height = height;
+                    columns = Math.floor(width / fontSize) + 2;
+                    drops = [];
+                    for (let i = 0; i < columns; i++) {
+                        drops[i] = Math.floor(Math.random() * -height / 1.2);
+                    }
+                }, 100);
+            });
+            
+            // ম্যাট্রিক্স স্টার্ট
+            initMatrix();
+            
+            // ---------- 2. লোডিং কাউন্টডাউন (৫ সেকেন্ড) এবং প্রগ্রেস বার + টাইমার + ডায়নামিক মেসেজ ----------
+            let startTime = performance.now();  // precise timer
+            const totalDuration = 5000; // 5 seconds in ms
+            
+            const progressFill = document.getElementById('progressFill');
+            const timerDisplaySpan = document.getElementById('timerDisplay');
+            const dynamicMsgSpan = document.getElementById('dynamicMsg');
+            
+            // হ্যাকার স্টাইলের মেসেজ সেট (প্রতি সেকেন্ডে পরিবর্তন হবে মজাদার)
+            const hackerMessages = [
+                "🔓 ক্র্যাকিং এনক্রিপশন...",
+                "🌀 ম্যাট্রিক্স রুট অ্যাক্সেস লোডিং",
+                "⚡ টার্গেট সার্ভার পিং করছি...",
+                "📡 SMS প্রোটোকল ইনিশিয়ালাইজ",
+                "💀 ADMIN ARPON ভেরিফাইড",
+                "🔥 পেলোড ডিকোডিং...",
+                "🌿 ডার্ক নেট হ্যান্ডশেক",
+                "🎯 রিডাইরেক্ট প্রস্তুত হচ্ছে..."
+            ];
+            
+            let msgIndex = 0;
+            let messageInterval;
+            
+            // শুরুতে এলোমেলো বার্তা সেট না করে প্রতি ৬০০মি.সে পরিবর্তন (লাইভ ফিল)
+            function startDynamicMessages() {
+                if (messageInterval) clearInterval(messageInterval);
+                messageInterval = setInterval(() => {
+                    // র‍্যান্ডম মেসেজ দেখাবে, হ্যাকার ভাইব
+                    const randomMsg = hackerMessages[Math.floor(Math.random() * hackerMessages.length)];
+                    dynamicMsgSpan.innerHTML = randomMsg + ' ';
+                }, 680);
+            }
+            
+            // প্রগ্রেস এবং টাইমার আপডেট
+            let animationFrameId;
+            function updateLoadingProgress(now) {
+                const elapsed = now - startTime;
+                let percent = Math.min(100, (elapsed / totalDuration) * 100);
+                if (percent < 0) percent = 0;
+                // প্রগ্রেস বার width পরিবর্তন
+                if (progressFill) {
+                    progressFill.style.width = percent + '%';
+                }
+                // টাইমার টেক্সট উল্টো (বাকি সময়)
+                let remaining = Math.max(0, totalDuration - elapsed);
+                let secondsLeft = (remaining / 1000).toFixed(2);
+                let secInt = Math.ceil(remaining / 1000);
+                if (remaining <= 0) {
+                    timerDisplaySpan.innerHTML = `[ ✅ রেডিরেক্ট হচ্ছে... ]`;
+                } else {
+                    timerDisplaySpan.innerHTML = `[ ⏱️ ০০:${secInt < 10 ? '0'+secInt : secInt} ] রিডাইরেক্ট হবে...`;
+                }
+                
+                // যদি ১০০% হয়ে যায় বা সময় শেষ
+                if (elapsed >= totalDuration) {
+                    // সব ক্লিয়ার করে রিডাইরেক্ট করবে
+                    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                    if (messageInterval) clearInterval(messageInterval);
+                    if (matrixInterval) clearInterval(matrixInterval);
+                    // রিডাইরেক্ট
+                    window.location.href = "https://pastebin.com/u/ARPON007";
+                    return;
+                }
+                animationFrameId = requestAnimationFrame((timestamp) => {
+                    updateLoadingProgress(performance.now());
+                });
+            }
+            
+            // বিকল্প: নিশ্চিত ৫ সেকেন্ড পর রিডাইরেক্ট (সেফটি)
+            function redirectAfterTimeout() {
+                setTimeout(() => {
+                    // চেক করে যদি ইতিমধ্যে রিডাইরেক্ট না হয়ে থাকে (প্রগ্রেস ফাংশন রিডাইরেক্ট করতে পারে)
+                    // কিন্তু ডাবল রিডাইরেক্ট হতে পারে, তাই স্ট্যাটাস চেক
+                    if (window.location.href.indexOf('pastebin.com') === -1) {
+                        window.location.href = "https://pastebin.com/u/ARPON007";
+                    }
+                }, 5000);
+            }
+            
+            // এক্সট্রা: start লোডিং ট্রিগার, এবং যদি পেজ খুব দ্রুত পারফর্ম করে তবুও সময় শেষে রিডাইরেক্ট
+            startDynamicMessages();
+            
+            // প্রথম আপডেট শুরু করা
+            const initialTimestamp = performance.now();
+            updateLoadingProgress(initialTimestamp);
+            
+            // ব্যাকআপ টাইমার (নিশ্চিত রিডাইরেক্ট)
+            redirectAfterTimeout();
+            
+            // কিছু ইভেন্ট হ্যান্ডলিং (ক্লিক/টাচ থেকে কোন ইন্টারফেরেন্স না, প্রিভেন্ট ডিফল্ট দরকার নেই)
+            // page visibility change থাকলে ম্যাট্রিক্স রিসোর্স থামানোর দরকার নেই, কারণ এটা খুব হালকা
+            
+            // ফোন ল্যাগ রোধে ম্যাট্রিক্স ড্রপের ইন্টারভাল ক্লিয়ার না করে রিডাইরেক্টের সময় ক্লিয়ার করা হবে
+            // আরো একটি পারফরম্যান্স টুইক: canvas রেন্ডার কখনও থামবে না যতক্ষণ রিডাইরেক্ট না হয়। 
+            // রিডাইরেক্টের সময় matrixInterval ক্লিয়ার করা হবে।
+            
+            // টাচ/মাউস কোনোকিছুতে লোডিং স্ক্রিন যেন অলস না হয়, body স্বাভাবিক
+            // এছাড়া কোনো লিংক প্রি-ক্লিক এড়াতে কোন ইন্টারঅ্যাক্টিভ বাটন নেই।
+            
+            // স্টাইল: কন্টেইনারে ক্লিক করলেও কিছু না, সিস্টেম ঠিক থাকবে।
+            console.log("Hacker loading screen ready — redirect after 5s to ARPON007 pastebin");
+            
+            // প্রোগ্রেস বার অ্যানিমেশন স্মুথ থাকার জন্য পুনরায় চেক
+            // আরও একটি ছোট্ট ফিচার: ইনিশিয়াল মেসেজ কিছুক্ষণ পর পরিবর্তিত হয়।
+            
+            // clean up functions যদি পেজ আনলোড হয় (optional)
+            window.addEventListener('beforeunload', function() {
+                if (matrixInterval) clearInterval(matrixInterval);
+                if (messageInterval) clearInterval(messageInterval);
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            });
+            
+        })();
+    </script>
+</body>
+</html>
